@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/client"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum AdminRole {
+  super_admin
+  admin
+}
+
+enum MemberStatus {
+  active
+  expired
+  inactive
+}
+
+enum PaymentStatus {
+  unpaid
+  paid
+}
+
+enum PaymentMethod {
+  cash
+  upi
+  other
+}
+
+enum DurationUnit {
+  days
+  months
+}
+
+model AdminProfile {
+  id         String    @id @default(uuid()) @db.Uuid
+  authUserId String    @unique @map("auth_user_id")
+  email      String    @unique
+  name       String
+  role       AdminRole @default(admin)
+  isActive   Boolean   @default(true) @map("is_active")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  approvedMembers Member[]           @relation("MemberApprovedBy")
+  activityLogs    AdminActivityLog[]
+
+  @@index([role, isActive])
+  @@map("admin_profiles")
+}
+
+model MembershipPlan {
+  id            String       @id @default(uuid()) @db.Uuid
+  name          String
+  description   String
+  price         Decimal      @db.Decimal(10, 2)
+  durationValue Int          @map("duration_value")
+  durationUnit  DurationUnit @map("duration_unit")
+  isActive      Boolean      @default(true) @map("is_active")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  members Member[] @relation("MemberCurrentPlan")
+
+  @@index([isActive])
+  @@map("membership_plans")
+}
+
+model Member {
+  id              String       @id @default(uuid()) @db.Uuid
+  fullName        String       @map("full_name")
+  email           String?
+  mobileNumber    String       @unique @map("mobile_number")
+  profileImageKey String?      @map("profile_image_key")
+  memberStatus    MemberStatus @default(active) @map("member_status")
+
+  planId               String?        @map("plan_id") @db.Uuid
+  membershipStartDate  DateTime?      @map("membership_start_date") @db.Date
+  membershipExpiryDate DateTime?      @map("membership_expiry_date") @db.Date
+  paymentStatus        PaymentStatus  @default(unpaid) @map("payment_status")
+  paymentMethod        PaymentMethod? @map("payment_method")
+  paymentDate          DateTime?      @map("payment_date") @db.Date
+  approvedById         String?        @map("approved_by") @db.Uuid
+  approvedAt           DateTime?      @map("approved_at")
+  inactiveSince        DateTime?      @map("inactive_since") @db.Date
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  plan       MembershipPlan? @relation("MemberCurrentPlan", fields: [planId], references: [id], onDelete: SetNull)
+  approvedBy AdminProfile?   @relation("MemberApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@index([memberStatus])
+  @@index([memberStatus, updatedAt, createdAt])
+  @@index([memberStatus, membershipExpiryDate])
+  @@index([memberStatus, inactiveSince])
+  @@index([fullName])
+  @@index([email])
+  @@map("members")
+}
+
+model AdminActivityLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  adminId    String?  @map("admin_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  details    Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  admin AdminProfile? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([adminId, createdAt])
+  @@index([entityType, createdAt])
+  @@map("admin_activity_logs")
+}

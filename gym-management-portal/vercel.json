@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/lifecycle",
+      "schedule": "5 18 * * *"
+    },
+    {
+      "path": "/api/cron/retention",
+      "schedule": "20 18 * * *"
+    }
+  ]
+}
